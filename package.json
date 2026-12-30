@@ -1,0 +1,15 @@
+{
+  "name": "capgauge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A lie-detector style gauge for OBS that Twitch chat moves by voting.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.7"
+  }
+}

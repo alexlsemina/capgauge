@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CapGauge</title>
+  <style>
+    html, body { margin: 0; background: transparent; overflow: hidden; font: 14px Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    canvas { display: block; width: 100vw; max-width: 133.33vh; aspect-ratio: 4 / 3; transition: opacity 1s; }
+    #setup { position: fixed; inset: 24px; padding: 14px; border: 2px solid #00f0ff; border-radius: 10px; background: #060913; color: #e0faff; box-shadow: 0 0 18px rgba(0, 240, 255, 0.35); color-scheme: dark; }
+    #setup[hidden] { display: none; }
+    input, button { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid rgba(0, 240, 255, 0.45); background: #0c1326; color: #e0faff; }
+    input { background: #04070e; }
+    button { cursor: pointer; }
+    button:hover { filter: brightness(1.3); }
+  </style>
+</head>
+<body>
+  <canvas role="img" aria-label="CapGauge lie detector gauge showing the chat vote"></canvas>
+  <div id="setup" hidden>
+    <p><label>Your Twitch channel name <input id="channel"></label> <button type="button" id="saveChannel">Save</button></p>
+    <p><button type="button" id="connect">Connect Twitch for Bits rewards</button></p>
+    <p><label><input type="checkbox" id="sound"> Countdown and verdict sounds</label></p>
+    <p id="setupNote" role="status">Double-click the gauge to hide or show this panel.</p>
+  </div>
+  <script type="module">
+/*SCRIPT*/
+  </script>
+</body>
+</html>
