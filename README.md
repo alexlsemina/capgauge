@@ -8,7 +8,7 @@ One HTML file runs in an OBS Browser Source on your own computer. It needs no ac
 
 ## Set it up in OBS
 
-1. Download `capgauge.html` from the [latest release](../../releases/latest), or build it yourself (below). Keep it somewhere it will stay.
+1. Download `capgauge.html` from the [latest release](https://github.com/alexlsemina/capgauge/releases/latest), or build it yourself (below). Keep it somewhere it will stay.
 2. In OBS: **Sources > + > Browser**. Tick **Local file** and choose `capgauge.html`. Width 480, height 360.
 3. Right-click the source > **Interact**. Type your channel name and press **Save**.
 4. You or a mod type `!capstart` in chat to open a 60-second round (`!capstart 90` for 90 seconds).
@@ -30,7 +30,7 @@ If your channel has Bits, press **Connect Twitch for Bits rewards** in the setti
 - Change their prices in your Twitch dashboard. To remove one, delete it there and CapGauge leaves it out.
 - The Bits go to you under Twitch's Power-up terms. We take none.
 - If OBS closes mid-round, the Power-ups stay visible until CapGauge opens again.
-- If the gauge says **RECONNECT BITS** (for example after a month without streaming), press Connect again.
+- If the gauge says **RECONNECT BITS** (for example after a month without streaming), open Interact, double-click the gauge and press Connect again. Power-ups you deleted stay deleted.
 
 The sign-in uses Twitch's device login with the public client ID in `widget/powerups.js`. To use your own Twitch app, register one at dev.twitch.tv/console/apps as a **Public** client and change `CLIENT_ID`.
 
@@ -40,6 +40,7 @@ The sign-in uses Twitch's device login with the public client ID in `widget/powe
 - **Votes do nothing:** check the channel name in the settings panel, then right-click the source > Properties > **Refresh cache of current page**.
 - **Testing alone, no side ever wins:** one voter only moves the gauge to about 63% (or 38%). It takes a few viewers on the same side to reach 75%.
 - **Gauge moves by itself:** no channel is saved yet, so it's playing its demo.
+- **Score resets when you switch scenes:** in the source properties, untick **Shutdown source when not visible**.
 
 Chat is read over Twitch's anonymous chat connection, which Twitch doesn't formally document. If Twitch closes it, chat voting stops working.
 

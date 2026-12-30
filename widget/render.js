@@ -262,10 +262,14 @@ function _cgFooter(ctx, view) {
   // While a round runs, the time left sits here.
   const seconds = view.timeLeft == null ? null : Math.ceil(view.timeLeft / 1000);
   const clock = seconds === null ? null : seconds > 0 ? `${seconds}s LEFT` : "OVERTIME";
-  const right = paid ?? clock ?? view.status ?? (view.streak > 1 ? `NO CAP STREAK x${view.streak}` : "IS IT CAP?");
+  // A Bits problem (RECONNECT BITS) shows even while a round runs.
+  const problem = paid ? null : view.problem ?? null;
+  const right = paid ?? problem ?? clock ?? view.status ?? (view.streak > 1 ? `NO CAP STREAK x${view.streak}` : "IS IT CAP?");
   const color = paid
     ? _cgColor[view.flash.side]
-    : clock
+    : problem
+      ? _cgColor.cap
+      : clock
       ? seconds > 10 ? "#a5f3fc" : _cgColor.cap
       : view.streak > 1 ? _cgColor.nocap : "#94a3b8";
   _cgText(ctx, right, 442, 336, `italic 800 11.5px ${_cgSans}`, color, "right");
@@ -340,7 +344,8 @@ function _cgIdle(view) {
  * hold: { side, ms } while a countdown runs. closed: { winner, fresh } while voting is closed.
  * session: { cap, nocap, sus } verdicts so far. tray: viewer stamps, see addToTray.
  * timeLeft: ms left in the round, null when no round is running. flash: { side, weight } just after a paid vote.
- * view: { position, needle, trace, capPercent, streak, stamp, stampAge, skin, status, rig, siren, spark, now, commands }
+ * view: { position, needle, trace, capPercent, streak, stamp, stampAge, skin, status, problem, rig, siren, spark, now, commands }
+ * problem: a Bits-rewards problem (standalone), shown in place of the round clock.
  * commands: show the chat commands (only where typing them in chat counts as a vote).
  */
 export function draw(ctx, view) {

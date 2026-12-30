@@ -72,15 +72,20 @@ export function createApi(accessToken, clientId = CLIENT_ID, http = fetch) {
  * five minutes before it expires, and once more on a 401. Each renewal saves the
  * new one-time refresh token through saveRefresh.
  */
-export function createSession(tokens, { saveRefresh, onError = () => {}, clientId = CLIENT_ID, http = fetch, timer = setTimeout } = {}) {
+export function createSession(tokens, { saveRefresh, onError = () => {}, clientId = CLIENT_ID, http = fetch, timer = setTimeout, clear = clearTimeout } = {}) {
   let current;
   let refresh;
   let renewing = null;
+  let pendingTimer = null;
+  let stopped = false;
   function use(next) {
+    if (stopped) return;
     refresh = next.refresh_token;
     saveRefresh?.(refresh);
     current = createApi(next.access_token, clientId, http);
-    if (next.expires_in) timer(() => renew().catch(onError), Math.max(60, next.expires_in - 300) * 1000);
+    // Only one renewal is ever scheduled, also after a renewal on a 401.
+    if (pendingTimer !== null) clear(pendingTimer);
+    pendingTimer = next.expires_in ? timer(() => renew().catch(onError), Math.max(60, next.expires_in - 300) * 1000) : null;
   }
   function renew() {
     renewing ??= refreshToken(refresh, clientId, http)
@@ -89,7 +94,7 @@ export function createSession(tokens, { saveRefresh, onError = () => {}, clientI
     return renewing;
   }
   use(tokens);
-  return async (...args) => {
+  const call = async (...args) => {
     try {
       return await current(...args);
     } catch (error) {
@@ -98,6 +103,13 @@ export function createSession(tokens, { saveRefresh, onError = () => {}, clientI
       return current(...args);
     }
   };
+  /** Ends the session: no more renewals and no more saved refresh tokens. */
+  call.stop = () => {
+    stopped = true;
+    if (pendingTimer !== null) clear(pendingTimer);
+    pendingTimer = null;
+  };
+  return call;
 }
 
 /**
@@ -134,36 +146,64 @@ export async function setPowerUps(api, broadcasterId, map, enabled) {
   return deleted;
 }
 
-export function connectEvents(api, broadcasterId, map, onEffect, Socket = WebSocket) {
+/**
+ * Listens for Power-up redemptions. onError gets any failure (for example a
+ * resubscribe that Twitch refuses). Returns { close } to stop for good.
+ */
+export function connectEvents(api, broadcasterId, map, onEffect, Socket = WebSocket, onError = () => {}) {
   let socket;
+  let latest;
+  let stopped = false;
+  let retry = null;
   function open(url, subscribe) {
+    if (stopped) return;
     const next = new Socket(url);
+    latest = next;
     next.onmessage = async (event) => {
-      const { metadata, payload } = JSON.parse(event.data);
-      if (metadata.message_type === "session_welcome") {
-        if (socket && socket !== next) {
-          socket.onclose = null;
-          socket.close();
-        }
-        socket = next;
-        if (subscribe) {
-          await api("eventsub/subscriptions", {
-            type: "channel.custom_power_up_redemption.add",
-            version: "1",
-            condition: { broadcaster_user_id: broadcasterId },
-            transport: { method: "websocket", session_id: payload.session.id },
-          });
-        }
-      } else if (metadata.message_type === "session_reconnect") {
-        // Subscriptions move with the session.
-        open(payload.session.reconnect_url, false);
-      } else if (metadata.message_type === "notification") {
-        const effect = map[payload.event.custom_power_up?.id];
-        // The streamer can reprice a Power-up, so the vote weight follows what it costs now.
-        if (effect) onEffect(effect, payload.event.user_id, payload.event.custom_power_up.bits ?? EFFECTS[effect]?.bits);
+      try {
+        await handle(next, JSON.parse(event.data), subscribe);
+      } catch (error) {
+        onError(error);
       }
     };
-    next.onclose = () => setTimeout(() => open("wss://eventsub.wss.twitch.tv/ws", true), 5000);
+    next.onclose = () => {
+      if (!stopped) retry = setTimeout(() => open("wss://eventsub.wss.twitch.tv/ws", true), 5000);
+    };
+  }
+  async function handle(next, { metadata, payload }, subscribe) {
+    if (metadata.message_type === "session_welcome") {
+      if (socket && socket !== next) {
+        socket.onclose = null;
+        socket.close();
+      }
+      socket = next;
+      if (subscribe) {
+        await api("eventsub/subscriptions", {
+          type: "channel.custom_power_up_redemption.add",
+          version: "1",
+          condition: { broadcaster_user_id: broadcasterId },
+          transport: { method: "websocket", session_id: payload.session.id },
+        });
+      }
+    } else if (metadata.message_type === "session_reconnect") {
+      // Subscriptions move with the session.
+      open(payload.session.reconnect_url, false);
+    } else if (metadata.message_type === "notification") {
+      const effect = map[payload.event.custom_power_up?.id];
+      // The streamer can reprice a Power-up, so the vote weight follows what it costs now.
+      if (effect) onEffect(effect, payload.event.user_id, payload.event.custom_power_up.bits ?? EFFECTS[effect]?.bits);
+    }
   }
   open("wss://eventsub.wss.twitch.tv/ws", true);
+  return {
+    close() {
+      stopped = true;
+      clearTimeout(retry);
+      for (const each of new Set([socket, latest])) {
+        if (!each) continue;
+        each.onclose = null;
+        each.close();
+      }
+    },
+  };
 }

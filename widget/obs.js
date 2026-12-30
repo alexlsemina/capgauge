@@ -194,6 +194,7 @@ function frame(now) {
     stamp,
     stampAge: now - stampAt,
     status: status ?? problem ?? (closed ? (closed.fresh ? "TYPE !capstart" : "VOTING CLOSED") : null),
+    problem,
     commands: true,
     spark: now < sparkUntil,
     siren: now < sirenUntil,

@@ -103,4 +103,53 @@ describe("powerups", () => {
     expect(seen.at(-1)).toBe("Bearer a2");
     expect(saved).toEqual(["r0", "r1", "r2"]);
   });
+  it("keeps one renewal timer after a 401 and stops cleanly", async () => {
+    let next = 0;
+    const live = new Map<number, () => void>();
+    const timer = ((fn: () => void) => {
+      next += 1;
+      live.set(next, fn);
+      return next;
+    }) as any;
+    const clear = ((id: number) => live.delete(id)) as any;
+    let first = true;
+    const http = async (url: string) => {
+      if (url.includes("oauth2/token")) return reply({ access_token: "a1", refresh_token: "r1", expires_in: 14400 });
+      if (first) {
+        first = false;
+        return reply({ message: "Invalid OAuth token" }, false, 401);
+      }
+      return reply({ data: [] });
+    };
+    const api = createSession({ access_token: "a0", refresh_token: "r0", expires_in: 14400 }, { http: http as any, timer, clear });
+    await api("users");
+    expect(live.size).toBe(1);
+    api.stop();
+    expect(live.size).toBe(0);
+  });
+
+  it("reports a failed resubscribe and stops reconnecting once closed", async () => {
+    const sockets: any[] = [];
+    class FakeSocket {
+      closed = false;
+      onmessage: any;
+      onclose: any;
+      constructor() {
+        sockets.push(this);
+      }
+      close() {
+        this.closed = true;
+      }
+    }
+    const errors: unknown[] = [];
+    const api = (async () => {
+      throw new Error("subscription refused");
+    }) as any;
+    const events = connectEvents(api, "100", {}, () => {}, FakeSocket as any, (e: unknown) => errors.push(e));
+    await sockets[0].onmessage({ data: JSON.stringify({ metadata: { message_type: "session_welcome" }, payload: { session: { id: "s" } } }) });
+    expect((errors[0] as Error).message).toBe("subscription refused");
+    events.close();
+    expect(sockets[0].closed).toBe(true);
+    expect(sockets[0].onclose).toBe(null);
+  });
 });
